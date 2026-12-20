@@ -1,0 +1,57 @@
+images {
+  image: "/art/background.png"
+}
+images {
+  image: "/art/title.png"
+}
+images {
+  image: "/art/keeper.png"
+}
+images {
+  image: "/art/bell.png"
+}
+images {
+  image: "/art/boat.png"
+}
+images {
+  image: "/art/flame.png"
+}
+images {
+  image: "/art/brazier.png"
+}
+images {
+  image: "/art/resin.png"
+}
+images {
+  image: "/art/sand.png"
+}
+images {
+  image: "/art/low.png"
+}
+images {
+  image: "/art/water.png"
+}
+images {
+  image: "/art/gap.png"
+}
+images {
+  image: "/art/plank.png"
+}
+images {
+  image: "/art/reef.png"
+}
+images {
+  image: "/art/jetty.png"
+}
+images {
+  image: "/art/star.png"
+}
+images {
+  image: "/art/lock.png"
+}
+images {
+  image: "/art/check.png"
+}
+images {
+  image: "/art/particle.png"
+}

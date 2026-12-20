@@ -1,0 +1,1190 @@
+-- Ember Bell: view layer. Owns every screen, the lagoon board,
+-- input (mouse + touch + keyboard) and animations. The controller
+-- (game#game) owns save data, level flow, ads and music. The game
+-- model lives in main/model.lua.
+--
+-- Addons: insality/defold-tweener (refusal shake), defold-audio
+-- via main/sfx.lua, britzl/ludobits util (clamp) for layout math.
+local sfx = require("main.sfx")
+local levels = require("main.levels")
+local model = require("main.model")
+local tweener = require("tweener.tweener")
+local util = require("ludobits.m.util")
+
+local W, H = 1136, 640
+local GAME = "game#game"
+
+-- ------------------------------------------------------- layout constants --
+-- GUI coords, y up, origin bottom-left. The verify workstream
+-- derives click coordinates from these constants.
+local TITLE_LOGO_X, TITLE_LOGO_Y = 400, 505
+local TITLE_PLAY_X, TITLE_PLAY_Y = 400, 268      -- 320x80
+local TITLE_LEVELS_X, TITLE_LEVELS_Y = 255, 178  -- 260x56
+local TITLE_ENDLESS_X, TITLE_ENDLESS_Y = 545, 178 -- 260x56
+local TITLE_HOWTO_X, TITLE_HOWTO_Y = 400, 106    -- 320x56
+local TITLE_MUTE_X, TITLE_MUTE_Y = 1030, 600     -- 150x48
+local LEVELS_FIRST_X, LEVELS_FIRST_Y = 218, 460  -- buttons 190x120
+local LEVELS_STEP_X, LEVELS_STEP_Y = 240, 150
+local LEVELS_BACK_X, LEVELS_BACK_Y = 568, 70     -- 220x64
+local HUD_Y = 616
+local HUD_MUTE_X, HUD_PAUSE_X, HUD_MENU_X = 918, 982, 1062
+-- Play: lagoon board left (max 700x470, top edge y=560), side panel
+-- right (centre x=924). Cell size adapts to the grid.
+local BOARD_X0, BOARD_TOP, BOARD_W, BOARD_H = 36, 560, 700, 470
+local SIDE_X = 924
+local WAIT_X, WAIT_Y = 924, 150     -- 300x56
+local UNDO_X, UNDO_Y = 924, 84      -- 300x56
+local POPUP_X, POPUP_Y = 386, 578
+
+local socket_ok, socket_mod = pcall(require, "socket")
+local function now_s()
+  if socket_ok and socket_mod and socket_mod.gettime then
+    return socket_mod.gettime()
+  end
+  return os.time()
+end
+
+-- FORWARD DECLARATIONS: every local function referenced in an
+-- earlier closure must be declared here first, or real clicks
+-- do nothing.
+local end_level
+local update_hud
+local refresh_play
+local show_play
+local do_tap
+local do_wait
+local do_undo
+local report_state
+local cell_xy
+
+local C = {
+  white   = vmath.vector4(1, 1, 1, 1),
+  ink     = vmath.vector4(0.10, 0.12, 0.16, 1),
+  panel   = vmath.vector4(0.93, 0.90, 0.82, 1),
+  btn     = vmath.vector4(0.85, 0.42, 0.10, 1),
+  btn2    = vmath.vector4(0.16, 0.30, 0.38, 1),
+  btn_dim = vmath.vector4(0.45, 0.48, 0.50, 1),
+  dim     = vmath.vector4(0, 0, 0, 0.55),
+  danger  = vmath.vector4(0.82, 0.20, 0.12, 1),
+  gold    = vmath.vector4(1, 0.72, 0.18, 1),
+  green   = vmath.vector4(0.24, 0.55, 0.30, 1),
+  cream   = vmath.vector4(0.98, 0.94, 0.85, 1),
+  amber   = vmath.vector4(0.98, 0.62, 0.14, 1),
+  panel_dark = vmath.vector4(0.07, 0.11, 0.16, 0.90),
+  flood   = vmath.vector4(0.15, 0.38, 0.62, 0.62),
+  highlight = vmath.vector4(1, 0.85, 0.35, 0.38),
+}
+
+-- ------------------------------------------------------------ node helpers --
+
+local function track(self, node, overlay)
+  if overlay then self.onodes[#self.onodes + 1] = node
+  else self.nodes[#self.nodes + 1] = node end
+  return node
+end
+
+local function new_box(self, overlay, parent, x, y, w, h, color)
+  local n = gui.new_box_node(vmath.vector3(x, y, 0), vmath.vector3(w, h, 0))
+  gui.set_pivot(n, gui.PIVOT_CENTER)
+  gui.set_color(n, color or C.white)
+  if parent then gui.set_parent(n, parent) else track(self, n, overlay) end
+  return n
+end
+
+local function new_img(self, overlay, parent, image, x, y, w, h)
+  local n = new_box(self, overlay, parent, x, y, w, h, C.white)
+  gui.set_texture(n, "atlas")
+  gui.play_flipbook(n, hash(image))
+  return n
+end
+
+local function new_text(self, overlay, parent, str, x, y, scale, color, wrap_w)
+  local n = gui.new_text_node(vmath.vector3(x, y, 0), str or "")
+  gui.set_font(n, "default")
+  gui.set_pivot(n, gui.PIVOT_CENTER)
+  gui.set_scale(n, vmath.vector3(scale or 1, scale or 1, 1))
+  gui.set_color(n, color or C.white)
+  if wrap_w then
+    gui.set_line_break(n, true)
+    gui.set_size(n, vmath.vector3(wrap_w, 4000, 0))
+  end
+  if parent then gui.set_parent(n, parent) else track(self, n, overlay) end
+  return n
+end
+
+local function pick(self, node, cb, overlay)
+  self.pick[#self.pick + 1] = { node = node, cb = cb, overlay = overlay }
+end
+
+local function pick_dyn(self, node, cb)
+  self.pick[#self.pick + 1] = { node = node, cb = cb, overlay = false,
+    dynamic = true }
+end
+
+local function button(self, overlay, parent, label, x, y, w, h, scale, cb, color)
+  local b = new_box(self, overlay, parent, x, y, w, h, color or C.btn)
+  local t = new_text(self, overlay, b, label, 0, 0, scale or 1.1, C.white)
+  pick(self, b, function()
+    sfx.play("sfx_click")
+    gui.animate(b, gui.PROP_SCALE, vmath.vector3(0.92, 0.92, 1),
+      gui.EASING_OUT, 0.06, 0, function()
+        gui.animate(b, gui.PROP_SCALE, vmath.vector3(1, 1, 1),
+          gui.EASING_OUTBACK, 0.12)
+      end)
+    cb()
+  end, overlay)
+  return b, t
+end
+
+local function obox(self, parent, x, y, w, h, color)
+  return new_box(self, true, parent, x, y, w, h, color)
+end
+
+local function otext(self, parent, str, x, y, scale, color, wrap_w)
+  return new_text(self, true, parent, str, x, y, scale, color, wrap_w)
+end
+
+local function oimg(self, parent, image, x, y, w, h)
+  return new_img(self, true, parent, image, x, y, w, h)
+end
+
+local function clear_all(self)
+  for _, n in ipairs(self.nodes) do pcall(gui.delete_node, n) end
+  for _, n in ipairs(self.onodes) do pcall(gui.delete_node, n) end
+  for _, n in ipairs(self.dyn_nodes or {}) do pcall(gui.delete_node, n) end
+  self.nodes, self.onodes, self.pick = {}, {}, {}
+  self.dyn_nodes = {}
+  self.overlay_up = false
+  self.overlay_kind = nil
+  self.particles = {}
+  self.popups = {}
+  self.mute_label = nil
+  self.hud_mute_label = nil
+  self.hud_clock = nil
+  self.keeper_node = nil
+  self.pending_shake = nil
+  self.gen = (self.gen or 0) + 1
+end
+
+local function clear_overlay(self)
+  for _, n in ipairs(self.onodes) do pcall(gui.delete_node, n) end
+  self.onodes = {}
+  local keep = {}
+  for _, p in ipairs(self.pick) do
+    if not p.overlay then keep[#keep + 1] = p end
+  end
+  self.pick = keep
+  self.gen = (self.gen or 0) + 1
+  self.overlay_up = false
+  self.overlay_kind = nil
+end
+
+local function bg(self)
+  new_img(self, false, nil, "background", W / 2, H / 2, W, H)
+end
+
+local function panel(self, w, h, kind)
+  obox(self, nil, W / 2, H / 2, W, H, C.dim)
+  local p = obox(self, nil, W / 2, H / 2, w, h, C.panel)
+  gui.set_scale(p, vmath.vector3(0.9, 0.9, 1))
+  gui.animate(p, gui.PROP_SCALE, vmath.vector3(1, 1, 1),
+    gui.EASING_OUTBACK, 0.25)
+  self.overlay_up = true
+  self.overlay_kind = kind
+  return p
+end
+
+-- ------------------------------------------------------------------ FX --
+
+local function popup(self, x, y, str, color)
+  local n = new_text(self, false, nil, str, x, y, 1.0, color or C.gold)
+  gui.set_scale(n, vmath.vector3(0.6, 0.6, 1))
+  gui.animate(n, gui.PROP_SCALE, vmath.vector3(1.1, 1.1, 1),
+    gui.EASING_OUTBACK, 0.18)
+  self.popups[#self.popups + 1] = { node = n, life = 1.4 }
+end
+
+local function burst(self, x, y, color, n)
+  for i = 1, n or 6 do
+    local a = math.random() * math.pi * 2
+    local sp = 90 + math.random() * 220
+    local node = new_img(self, false, nil, "particle", x, y, 14, 14)
+    gui.set_color(node, color or C.white)
+    self.particles[#self.particles + 1] = {
+      node = node, vx = math.cos(a) * sp, vy = math.sin(a) * sp, life = 0.55,
+    }
+  end
+end
+
+local function confetti(self)
+  local cols = { C.gold, C.btn, C.green, C.amber, C.white, C.cream }
+  for i = 1, 46 do
+    local node = new_img(self, false, nil, "particle",
+      math.random(40, W - 40), H + 20, 20, 20)
+    gui.set_color(node, cols[math.random(#cols)])
+    self.particles[#self.particles + 1] = {
+      node = node, vx = (math.random() - 0.5) * 120,
+      vy = -(140 + math.random() * 160), life = 1.6, confetti = true,
+    }
+  end
+end
+
+local function shake_node(self, node)
+  if not node then return end
+  local gen = self.gen
+  local base = gui.get_position(node)
+  tweener.tween("outquad", 0, 1, 0.3, function(v, finished)
+    if gen ~= self.gen then return end
+    local dx = math.sin(v * math.pi * 4) * 7 * (1 - v)
+    pcall(gui.set_position, node, vmath.vector3(base.x + dx, base.y, 0))
+    if finished then
+      pcall(gui.set_position, node, base)
+    end
+  end)
+end
+
+-- Refusal copy for a tapped cell.
+local function refusal_text(reason)
+  if reason == "far" then
+    return "Too far. Step to a glowing neighbour cell."
+  elseif reason == "reef" then
+    return "Reef. No footing there."
+  elseif reason == "deep" then
+    return "Deep water. The ember would drown."
+  elseif reason == "noplank" then
+    return "No bamboo planks left. Undo or restart (R)."
+  elseif reason == "flooded" then
+    return "That low sand is flooded. Wait for the tide bell."
+  elseif reason == "own" then
+    return "You are standing there."
+  end
+  return "That step cannot be made now."
+end
+
+local function drain_events(self)
+  local m = self.model
+  if not m then return end
+  local kx, ky = cell_xy(self, m.x, m.y)
+  for _, ev in ipairs(m.events) do
+    if ev == "move" then
+      sfx.play("sfx_step")
+      self.dbg = "move:" .. m.x .. "," .. m.y
+    elseif ev == "build" then
+      sfx.play("sfx_build")
+      self.dbg = "build"
+      if m.last_action then
+        local bx, by = cell_xy(self, m.last_action.x, m.last_action.y)
+        burst(self, bx, by, C.cream, 8)
+      end
+      popup(self, POPUP_X, POPUP_Y, "Plank bridge built!", C.amber)
+    elseif ev == "wait" then
+      sfx.play("sfx_wait")
+      self.dbg = "wait"
+    elseif ev == "undo" then
+      sfx.play("sfx_undo")
+      self.dbg = "undo"
+    elseif ev == "resin" then
+      sfx.play("sfx_resin")
+      self.dbg = "resin"
+      popup(self, POPUP_X, POPUP_Y, "Resin pot: +6 ember!", C.gold)
+      burst(self, kx, ky, C.gold, 10)
+    elseif ev == "refuel" then
+      sfx.play("sfx_refuel")
+      popup(self, POPUP_X, POPUP_Y, "Ember refilled at the brazier.", C.amber)
+      burst(self, kx, ky, C.amber, 8)
+    elseif ev == "tide" then
+      sfx.play("sfx_tide")
+      local open = model.tide_at(self.def, m.turn) == 0 and "A" or "B"
+      popup(self, POPUP_X, POPUP_Y,
+        "The tide bell tolls: " .. open .. " sands are open.", C.cream)
+    elseif ev:sub(1, 7) == "refuse_" then
+      local reason = ev:sub(8)
+      sfx.play("sfx_refuse")
+      self.dbg = ev
+      popup(self, POPUP_X, POPUP_Y, refusal_text(reason), C.amber)
+      self.pending_shake = true
+    elseif ev == "win" then
+      sfx.play("sfx_resin")
+      self.dbg = "win"
+      popup(self, POPUP_X, POPUP_Y, "THE BELL IS LIT!", C.gold)
+      confetti(self)
+    elseif ev == "lose" then
+      self.dbg = "lose"
+      popup(self, POPUP_X, POPUP_Y,
+        m.result and m.result.reason == "dusk" and "DUSK FALLS!"
+          or "THE EMBER IS OUT!", C.danger)
+    end
+  end
+  if #m.events > 0 then self.play_dirty = true end
+  m.events = {}
+end
+
+-- ------------------------------------------------------------ board geom --
+
+cell_xy = function(self, cx, cy)
+  local cell = self.cell or 60
+  local x = self.board_x + (cx + 0.5) * cell
+  local y = BOARD_TOP - (cy + 0.5) * cell
+  return x, y
+end
+
+-- ---------------------------------------------------------------- screens --
+
+local function show_title(self, data)
+  self.screen = "title"
+  self.model = nil
+  self.def = nil
+  self.level = 0
+  self.phase = "title"
+  self.paused = false
+  self.user_paused = false
+  self.autoplay = false
+  self.bot_hold = false
+  self.unlocked = data.unlocked or self.unlocked or 1
+  clear_all(self)
+  bg(self)
+  -- Diorama: bell tower, boat and keeper on the right.
+  new_img(self, false, nil, "bell", 905, 455, 170, 212)
+  new_img(self, false, nil, "boat", 955, 265, 300, 164)
+  new_img(self, false, nil, "keeper", 800, 170, 110, 147)
+  new_img(self, false, nil, "title", TITLE_LOGO_X, TITLE_LOGO_Y, 700, 185)
+  new_box(self, false, nil, TITLE_LOGO_X, 398, 660, 64,
+    vmath.vector4(0.05, 0.09, 0.14, 0.85))
+  new_text(self, false, nil,
+    "Carry one ember across the tidal lagoon. Build bamboo plank bridges, mind the tide bell, and light the signal fire so the whole town of boats can come home.",
+    TITLE_LOGO_X, 398, 0.92, C.cream, 640)
+  local play = button(self, false, nil, "PLAY",
+    TITLE_PLAY_X, TITLE_PLAY_Y, 320, 80, 1.6,
+    function() msg.post(GAME, "ui_play", {}) end, C.btn)
+  gui.animate(play, gui.PROP_SCALE, vmath.vector3(1.06, 1.06, 1),
+    gui.EASING_INOUTSINE, 0.7, 0, nil, gui.PLAYBACK_LOOP_PINGPONG)
+  button(self, false, nil, "LEVELS",
+    TITLE_LEVELS_X, TITLE_LEVELS_Y, 260, 56, 1.2,
+    function() msg.post(GAME, "ui_levels", {}) end, C.btn2)
+  button(self, false, nil, "ENDLESS",
+    TITLE_ENDLESS_X, TITLE_ENDLESS_Y, 260, 56, 1.2,
+    function() msg.post(GAME, "ui_endless", {}) end, C.btn2)
+  button(self, false, nil, "HOW TO PLAY",
+    TITLE_HOWTO_X, TITLE_HOWTO_Y, 320, 56, 1.2,
+    function() msg.post(GAME, "ui_howto", {}) end)
+  local total_stars = 0
+  if data.stars then
+    for _, s in pairs(data.stars) do total_stars = total_stars + s end
+  end
+  local star = new_img(self, false, nil, "star", 60, 600, 34, 34)
+  gui.set_color(star, C.gold)
+  new_text(self, false, nil, total_stars .. " / " .. (#levels.LEVELS * 3),
+    130, 600, 1.0, C.cream)
+  if data.endless_best and data.endless_best > 0 then
+    new_text(self, false, nil, "Endless best: " .. data.endless_best .. " nights",
+      400, 600, 0.9, C.cream)
+  end
+  new_text(self, false, nil, "An original game by ORQA",
+    150, 30, 0.8, C.cream)
+  local _
+  _, self.mute_label = button(self, false, nil,
+    (self.muted and "SOUND OFF" or "SOUND ON"),
+    TITLE_MUTE_X, TITLE_MUTE_Y, 150, 48, 0.85,
+    function() msg.post(GAME, "ui_mute", {}) end)
+end
+
+local function show_levels(self, data)
+  self.screen = "levels"
+  self.model = nil
+  self.def = nil
+  self.phase = "levels"
+  self.unlocked = data.unlocked or self.unlocked or 1
+  clear_all(self)
+  bg(self)
+  new_box(self, false, nil, 568, 608, 420, 52,
+    vmath.vector4(0.05, 0.09, 0.14, 0.80))
+  new_text(self, false, nil, "Pick a Crossing", 568, 608, 1.8, C.cream)
+  local unlocked = data.unlocked or 1
+  for i = 1, #levels.LEVELS do
+    local col = (i - 1) % 4
+    local row = math.floor((i - 1) / 4)
+    local x = LEVELS_FIRST_X + col * LEVELS_STEP_X
+    local y = LEVELS_FIRST_Y - row * LEVELS_STEP_Y
+    local locked = i > unlocked
+    local b = new_box(self, false, nil, x, y, 190, 120,
+      locked and C.btn_dim or C.btn2)
+    new_text(self, false, b, "L" .. i, 0, 34, 1.6, C.white)
+    new_text(self, false, b, levels.LEVELS[i].name, 0, -2, 0.7, C.white)
+    if locked then
+      new_img(self, false, b, "lock", 0, -40, 30, 40)
+    else
+      local stars = (data.stars and data.stars[i]) or 0
+      for s = 1, 3 do
+        local st = new_img(self, false, b, "star",
+          (s - 2) * 34, -40, 28, 28)
+        if s > stars then
+          gui.set_color(st, vmath.vector4(0.6, 0.6, 0.6, 0.7))
+        end
+      end
+      pick(self, b, function()
+        sfx.play("sfx_click")
+        msg.post(GAME, "ui_pick_level", { level = i })
+      end)
+    end
+  end
+  button(self, false, nil, "BACK", LEVELS_BACK_X, LEVELS_BACK_Y, 220, 64, 1.2,
+    function() msg.post(GAME, "ui_quit", {}) end)
+end
+
+-- ------------------------------------------------------------ game actions --
+
+do_tap = function(self, tx, ty)
+  if self.paused or not self.model or self.model.over then return end
+  model.tap(self.model, tx, ty)
+  self.play_dirty = true
+  drain_events(self)
+end
+
+do_wait = function(self)
+  if self.paused or not self.model or self.model.over then return end
+  model.wait_turn(self.model)
+  self.play_dirty = true
+  drain_events(self)
+end
+
+do_undo = function(self)
+  if self.paused or not self.model or self.model.over then return end
+  if not model.undo(self.model) then
+    self.dbg = "undo:empty"
+    popup(self, POPUP_X, POPUP_Y, "Nothing to undo.", C.amber)
+    return
+  end
+  self.play_dirty = true
+  drain_events(self)
+end
+
+-- ------------------------------------------------------------ play screen --
+
+show_play = function(self, data)
+  self.screen = "play"
+  self.phase = "play"
+  self.level = data.level or 1
+  self.endless = data.endless or false
+  self.wave = data.wave or 0
+  self.unlocked = data.unlocked or self.unlocked or 1
+  if self.endless then
+    self.def = levels.endless_def(self.wave)
+  else
+    self.def = levels.LEVELS[self.level]
+  end
+  self.model = model.new(self.def)
+  local m = self.model
+  self.cell = math.floor(math.min(BOARD_W / m.cols, BOARD_H / m.rows_n))
+  self.board_x = BOARD_X0 + (BOARD_W - self.cell * m.cols) / 2
+  self.over = false
+  self.end_pending = nil
+  self.end_timer = 0
+  self.paused = false
+  self.user_paused = false -- a fresh game clears any stale pause state
+  self.banner_active = false
+  self.banner_timer = nil
+  self.banner_node = nil
+  self.bot_hold = false -- a fresh game clears any latched bot hold
+  self.play_dirty = true
+  self.dyn_nodes = {}
+  clear_all(self)
+  bg(self)
+  local def = self.def
+  -- Top HUD bar (y 592..640).
+  new_box(self, false, nil, 568, HUD_Y, W, 48, vmath.vector4(0, 0, 0, 0.85))
+  local who = self.endless and ("Endless Night " .. self.wave)
+    or ("L" .. self.level .. "  " .. def.name)
+  new_text(self, false, nil, who, 170, HUD_Y, 0.95, C.amber)
+  self.hud_clock = new_text(self, false, nil, "", 560, HUD_Y, 0.95, C.cream)
+  local _
+  _, self.hud_mute_label = button(self, false, nil,
+    (self.muted and "OFF" or "ON"), HUD_MUTE_X, HUD_Y, 64, 34, 0.75,
+    function() msg.post(GAME, "ui_mute", {}) end, C.btn2)
+  button(self, false, nil, "II", HUD_PAUSE_X, HUD_Y, 52, 34, 0.8,
+    function() msg.post(GAME, "ui_pause", {}) end, C.btn2)
+  button(self, false, nil, "MENU", HUD_MENU_X, HUD_Y, 96, 34, 0.75,
+    function() msg.post(GAME, "ui_quit", {}) end, C.btn2)
+  -- Side panel backdrop + action buttons.
+  new_box(self, false, nil, SIDE_X, 318, 352, 494, C.panel_dark)
+  button(self, false, nil, "WAIT FOR TIDE", WAIT_X, WAIT_Y, 300, 56, 1.0,
+    function() do_wait(self) end, C.btn2)
+  button(self, false, nil, "UNDO", UNDO_X, UNDO_Y, 300, 56, 1.0,
+    function() do_undo(self) end, C.btn2)
+  -- Keeper is rebuilt with the dynamic nodes (so it draws above
+  -- the cells) and glides from its previous cell position.
+  self.keeper_pos = nil
+  update_hud(self)
+  refresh_play(self)
+  -- Mission banner: deleted DIRECTLY on timer expiry even while
+  -- paused (an ad can pause the game right after Play).
+  local bb = obox(self, nil, POPUP_X, 300, 640, 34, C.panel)
+  gui.set_scale(bb, vmath.vector3(0.9, 0.9, 1))
+  gui.animate(bb, gui.PROP_SCALE, vmath.vector3(1, 1, 1),
+    gui.EASING_OUTBACK, 0.25)
+  otext(self, bb, "MISSION: " .. def.mission.text, 0, 0, 0.85, C.ink, 620)
+  self.banner_node = bb
+  self.banner_timer = 2.5
+  self.banner_active = true
+  sfx.play("sfx_resin")
+end
+
+-- Rebuild dynamic play nodes: lagoon cells, highlights, side panel
+-- readouts, hint line. The keeper node persists and animates.
+refresh_play = function(self)
+  local m = self.model
+  if not m then return end
+  for _, n in ipairs(self.dyn_nodes) do pcall(gui.delete_node, n) end
+  self.dyn_nodes = {}
+  local keep = {}
+  for _, p in ipairs(self.pick) do
+    if not p.dynamic then keep[#keep + 1] = p end
+  end
+  self.pick = keep
+  local function dyn(node)
+    self.dyn_nodes[#self.dyn_nodes + 1] = node
+    return node
+  end
+  local def = self.def
+  local cell = self.cell
+  local tide = model.tide_at(def, m.turn)
+  -- Board cells.
+  for cy = 0, m.rows_n - 1 do
+    for cx = 0, m.cols - 1 do
+      local ch = model.cell(m, cx, cy)
+      local x, y = cell_xy(self, cx, cy)
+      local base = "sand"
+      if ch == "#" then base = "reef"
+      elseif ch == "~" then base = "water"
+      elseif ch == "=" then
+        local built = math.floor(m.plank_mask
+          / (2 ^ m.gap_at[cx .. "," .. cy])) % 2 == 1
+        base = built and "plank" or "gap"
+      elseif ch == "S" then base = "jetty"
+      elseif ch == "a" or ch == "b" then base = "low"
+      end
+      local node = dyn(new_img(self, false, nil, base, x, y, cell, cell))
+      if ch == "a" then
+        gui.set_color(node, vmath.vector4(1, 0.88, 0.62, 1))
+      elseif ch == "b" then
+        gui.set_color(node, vmath.vector4(0.72, 0.84, 1, 1))
+      end
+      local cx2, cy2 = cx, cy
+      pick_dyn(self, node, function() do_tap(self, cx2, cy2) end)
+      if ch == "G" then
+        dyn(new_img(self, false, nil, "bell", x, y + cell * 0.08,
+          cell * 0.95, cell * 1.18))
+      elseif ch == "B" or ch == "S" then
+        dyn(new_img(self, false, nil, "brazier", x, y,
+          cell * 0.8, cell * 0.8))
+      elseif ch == "r" then
+        local ri = m.resin_at[cx .. "," .. cy]
+        local taken = math.floor(m.resin_mask / (2 ^ ri)) % 2 == 1
+        if not taken then
+          dyn(new_img(self, false, nil, "resin", x, y,
+            cell * 0.72, cell * 0.72))
+        end
+      elseif ch == "a" or ch == "b" then
+        local open = (ch == "a" and tide == 0)
+          or (ch == "b" and tide == 1)
+        if not open then
+          dyn(new_box(self, false, nil, x, y, cell, cell, C.flood))
+        end
+        dyn(new_text(self, false, nil, ch:upper(),
+          x - cell * 0.32, y + cell * 0.32, 0.8,
+          open and C.ink or C.white))
+      end
+    end
+  end
+  -- Highlight actionable neighbour cells (step or build).
+  if not m.over then
+    for _, d in ipairs({ { 1, 0 }, { 0, -1 }, { 0, 1 }, { -1, 0 } }) do
+      local nx, ny = m.x + d[1], m.y + d[2]
+      local ch = model.cell(m, nx, ny)
+      if ch then
+        local actionable = false
+        if ch == "=" then
+          local built = math.floor(m.plank_mask
+            / (2 ^ m.gap_at[nx .. "," .. ny])) % 2 == 1
+          actionable = built or m.planks_left > 0
+        elseif ch ~= "#" and ch ~= "~" then
+          actionable = model.is_open_next(m, nx, ny)
+        end
+        if actionable then
+          local x, y = cell_xy(self, nx, ny)
+          local hl = dyn(new_box(self, false, nil, x, y,
+            cell - 4, cell - 4, C.highlight))
+          gui.animate(hl, gui.PROP_SCALE, vmath.vector3(0.92, 0.92, 1),
+            gui.EASING_INOUTSINE, 0.55, 0, nil,
+            gui.PLAYBACK_LOOP_PINGPONG)
+        end
+      end
+    end
+  end
+  -- Keeper glides to its cell (drawn above cells/highlights).
+  local kx, ky = cell_xy(self, m.x, m.y)
+  local from = self.keeper_pos or { x = kx, y = ky }
+  self.keeper_node = dyn(new_box(self, false, nil, from.x, from.y, 1, 1,
+    vmath.vector4(1, 1, 1, 0)))
+  local keeper_img = dyn(new_img(self, false, self.keeper_node, "keeper",
+    0, 6, cell * 0.82, cell * 1.1))
+  gui.animate(keeper_img, gui.PROP_POSITION,
+    vmath.vector3(0, 12, 0), gui.EASING_INOUTSINE, 0.9, 0, nil,
+    gui.PLAYBACK_LOOP_PINGPONG)
+  if from.x ~= kx or from.y ~= ky then
+    gui.animate(self.keeper_node, gui.PROP_POSITION,
+      vmath.vector3(kx, ky, 0), gui.EASING_OUTQUAD, 0.28)
+  end
+  self.keeper_pos = { x = kx, y = ky }
+  -- Side panel readouts.
+  local sx = SIDE_X
+  dyn(new_text(self, false, nil, "MISSION", sx, 532, 0.85, C.amber))
+  dyn(new_text(self, false, nil, def.mission.text, sx, 500, 0.92,
+    C.cream, 320))
+  -- Ember gauge.
+  dyn(new_img(self, false, nil, "flame", sx - 140, 448, 34, 45))
+  dyn(new_text(self, false, nil,
+    "EMBER " .. m.fuel .. " / " .. def.fuel, sx + 16, 448, 1.05,
+    m.fuel <= 2 and C.danger or C.cream))
+  local frac = util.clamp(m.fuel / math.max(1, def.fuel), 0, 1)
+  dyn(new_box(self, false, nil, sx, 418, 300, 16,
+    vmath.vector4(0, 0, 0, 0.6)))
+  if frac > 0 then
+    dyn(new_box(self, false, nil, sx - 150 + 150 * frac, 418,
+      300 * frac, 16, m.fuel <= 2 and C.danger or C.amber))
+  end
+  dyn(new_img(self, false, nil, "plank", sx - 140, 380, 52, 26))
+  dyn(new_text(self, false, nil, "PLANKS " .. m.planks_left,
+    sx + 16, 380, 1.0, C.cream))
+  dyn(new_img(self, false, nil, "resin", sx - 140, 338, 36, 36))
+  dyn(new_text(self, false, nil,
+    "RESIN " .. m.resin_n .. " / " .. m.resin_total,
+    sx + 16, 338, 1.0, C.cream))
+  local open_letter = tide == 0 and "A" or "B"
+  local flips_in = def.tide_every - (m.turn % def.tide_every)
+  dyn(new_text(self, false, nil,
+    "TIDE: " .. open_letter .. " sands open, flips in " .. flips_in,
+    sx, 296, 0.92, C.cream, 320))
+  dyn(new_text(self, false, nil,
+    "Dusk at turn " .. def.deadline .. ". Braziers refill ember.",
+    sx, 258, 0.82, C.cream, 320))
+  dyn(new_text(self, false, nil,
+    "Tap a glowing cell to step or build a plank bridge.",
+    sx, 218, 0.82, C.amber, 320))
+  -- Hint line under the board.
+  local hint
+  if m.over then
+    hint = m.won and "The boats are coming home!"
+      or "The lagoon is dark. Try again."
+  elseif m.fuel <= 2 then
+    hint = "Ember low! Reach a brazier or a resin pot."
+  else
+    hint = "Light the bell fire before dusk. Keys: arrows step, Space wait, Z undo."
+  end
+  dyn(new_text(self, false, nil, hint, 386, 58, 0.88, C.cream, 700))
+  self.play_dirty = false
+  self.gen = (self.gen or 0) + 1
+  if self.pending_shake then
+    self.pending_shake = nil
+    shake_node(self, self.keeper_node)
+  end
+  update_hud(self)
+end
+
+update_hud = function(self)
+  local m = self.model
+  if not m then return end
+  if self.hud_clock then
+    gui.set_text(self.hud_clock, string.format(
+      "TURN %d / %d   EMBER %d   PLANKS %d",
+      m.turn, self.def.deadline, m.fuel, m.planks_left))
+    gui.set_color(self.hud_clock,
+      (self.def.deadline - m.turn) <= 2 and C.danger or C.cream)
+  end
+end
+
+-- --------------------------------------------------------------- overlays --
+
+local function show_pause(self)
+  self.paused = true
+  clear_overlay(self)
+  local p = panel(self, 460, 460, "pause")
+  otext(self, p, "PAUSED", 0, 170, 2.0, C.ink)
+  button(self, true, p, "RESUME", 0, 80, 320, 72, 1.2,
+    function() msg.post(GAME, "ui_resume", {}) end)
+  button(self, true, p, "RESTART", 0, -10, 320, 72, 1.2,
+    function() msg.post(GAME, "ui_restart", {}) end, C.btn2)
+  button(self, true, p, "SOUND: " .. (self.muted and "OFF" or "ON"),
+    0, -100, 320, 72, 1.2,
+    function() msg.post(GAME, "ui_mute", {}) end, C.btn2)
+  button(self, true, p, "MENU", 0, -180, 320, 64, 1.1,
+    function() msg.post(GAME, "ui_quit", {}) end)
+end
+
+local function show_win(self, data)
+  self.screen = "win"
+  self.phase = "win"
+  self.win_data = data
+  self.unlocked = data.unlocked or self.unlocked or 1
+  clear_overlay(self)
+  confetti(self)
+  sfx.play("sfx_star")
+  local p = panel(self, 560, 580, "win")
+  otext(self, p, "THE BELL IS LIT!", 0, 238, 1.45, C.btn)
+  if data.endless then
+    otext(self, p, "Night " .. (data.wave or 0)
+      .. " done. The boats are home.", 0, 196, 1.05, C.ink, 500)
+  else
+    otext(self, p, "The whole town of boats follows the fire home.",
+      0, 196, 1.05, C.ink, 500)
+  end
+  for s = 1, 3 do
+    local st = oimg(self, p, "star", (s - 2) * 90, 128, 72, 72)
+    gui.set_scale(st, vmath.vector3(0.2, 0.2, 1))
+    if s > (data.stars or 1) then
+      gui.set_color(st, vmath.vector4(0.6, 0.6, 0.6, 0.7))
+    end
+    gui.animate(st, gui.PROP_SCALE, vmath.vector3(1, 1, 1),
+      gui.EASING_OUTBACK, 0.35, 0.15 + s * 0.18)
+  end
+  otext(self, p, "SCORE  " .. (data.score or 0), 0, 52, 1.25, C.ink)
+  otext(self, p, string.format("Lit on turn %d / %d",
+    data.finish or 0, data.deadline or 0), 0, 14, 0.95, C.ink, 520)
+  if data.endless then
+    otext(self, p, "Nights done  " .. (data.waves or 0) ..
+      "   Total score  " .. (data.total_score or 0), 0, -16, 0.95, C.ink)
+  end
+  otext(self, p, data.mission_ok and "Mission complete!" or
+    "Mission missed. Cross again for the bonus.", 0, -44, 0.95,
+    data.mission_ok and C.green or C.danger, 520)
+  local y = -122
+  if data.endless then
+    button(self, true, p, "NEXT NIGHT", 0, y, 340, 72, 1.3,
+      function() msg.post(GAME, "ui_next", {}) end)
+    y = y - 82
+  elseif data.has_next then
+    button(self, true, p, "NEXT LEVEL", 0, y, 340, 72, 1.3,
+      function() msg.post(GAME, "ui_next", {}) end)
+    y = y - 82
+  end
+  button(self, true, p, "REPLAY", 0, y, 340, 68, 1.2,
+    function() msg.post(GAME, "ui_replay", {}) end, C.btn2)
+  button(self, true, p, "MENU", 0, y - 78, 340, 68, 1.2,
+    function() msg.post(GAME, "ui_quit", {}) end, C.btn2)
+end
+
+local function show_lose(self, data)
+  self.screen = "lose"
+  self.phase = "lose"
+  self.lose_data = data
+  self.unlocked = data.unlocked or self.unlocked or 1
+  clear_overlay(self)
+  local p = panel(self, 540, 500, "lose")
+  if data.endless and data.run_over then
+    otext(self, p, "THE LAGOON STAYS DARK", 0, 196, 1.35, C.danger)
+    otext(self, p, "Three dark nights and the town stops waiting.",
+      0, 148, 1.05, C.ink, 480)
+    otext(self, p, "Nights done  " .. (data.waves or 0), 0, 92, 1.3, C.ink)
+    otext(self, p, "Total score  " .. (data.total_score or 0), 0, 50, 1.2, C.ink)
+    otext(self, p, "Best  " .. (data.best or 0) .. " nights", 0, 14, 1.1, C.ink)
+    button(self, true, p, "NEW RUN", 0, -56, 340, 72, 1.3,
+      function() msg.post(GAME, "ui_endless", {}) end)
+    button(self, true, p, "MENU", 0, -142, 340, 68, 1.2,
+      function() msg.post(GAME, "ui_quit", {}) end, C.btn2)
+    return
+  end
+  local dusk = data.reason == "dusk"
+  otext(self, p, dusk and "DUSK FALLS!" or "THE EMBER IS OUT!",
+    0, 196, 1.6, C.danger)
+  otext(self, p,
+    "The boats are still out there. Refill at braziers, gather resin, build plank bridges, and wait for the tide bell when low sands flood.",
+    0, 148, 1.0, C.ink, 480)
+  otext(self, p, string.format("Turn %d / %d",
+    data.finish or 0, data.deadline or 0), 0, 96, 1.0, C.ink, 500)
+  if data.endless then
+    otext(self, p, "Fails  " .. (data.fails or 0) .. " / 3", 0, 60, 1.1, C.ink)
+    button(self, true, p, "NEXT NIGHT", 0, -44, 340, 72, 1.3,
+      function() msg.post(GAME, "ui_retry", {}) end)
+  else
+    button(self, true, p, "TRY AGAIN", 0, -44, 340, 72, 1.3,
+      function() msg.post(GAME, "ui_retry", {}) end)
+  end
+  button(self, true, p, "MENU", 0, -130, 340, 68, 1.2,
+    function() msg.post(GAME, "ui_quit", {}) end, C.btn2)
+end
+
+local function show_howto(self)
+  self.screen = "howto"
+  self.dbg = "howto:open"
+  clear_overlay(self)
+  local p = panel(self, 780, 560, "howto")
+  otext(self, p, "HOW TO PLAY", 0, 242, 1.8, C.ink)
+  oimg(self, p, "keeper", -280, 60, 150, 200)
+  oimg(self, p, "bell", -280, -140, 120, 150)
+  otext(self, p,
+    "You are the bell keeper. Carry one ember across the lagoon to the bell islet, the one place the signal fire can burn, so the whole town of boats can come home.\n\n" ..
+    "Tap a glowing neighbour cell to step. Tap a gap to build a bamboo plank bridge, then step onto it. Every action burns 1 ember. Braziers refill it and resin pots add 6.\n\n" ..
+    "Low sands marked A and B flood in turn. The tide bell flips which set is open, so sometimes WAIT is the smart step. UNDO rewinds one action.\n\n" ..
+    "Light the bell before dusk. Keys: arrows step, Space wait, Z undo, P pause, M mute, R restart.",
+    105, 5, 0.9, C.ink, 470)
+  button(self, true, p, "GOT IT", 0, -242, 300, 60, 1.2,
+    function()
+      self.screen = "title"
+      self.dbg = "howto:close"
+      clear_overlay(self)
+    end)
+end
+
+-- --------------------------------------------------------------- end level --
+
+end_level = function(self, won)
+  self.autoplay = false -- bot never carries into the next level
+  self.dbg = won and "win" or "lose"
+  if self.over then return end
+  self.over = true
+  self.end_pending = won and "win" or "lose"
+  self.end_timer = now_s() + 0.6 -- wall-clock delay, not dt
+  if won then
+    confetti(self)
+    sfx.play("sfx_resin")
+  end
+end
+
+-- ------------------------------------------------------------------ input --
+
+local function debounced(self, action_id)
+  self._last_key = self._last_key or {}
+  local now = now_s()
+  local last = self._last_key[action_id]
+  if last and now - last < 0.12 then return true end
+  self._last_key[action_id] = now
+  return false
+end
+
+function on_input(self, action_id, action)
+  if action_id == hash("touch") then
+    if action.pressed then
+      self.last_touch_x = action.x
+      self.last_touch_y = action.y
+      local only_overlay = self.overlay_up
+      for i, p in ipairs(self.pick) do
+        if (not only_overlay or p.overlay) and
+            gui.pick_node(p.node, action.x, action.y) then
+          if p.cb then p.cb() end
+          return
+        end
+      end
+      self.dbg = "miss"
+    end
+  elseif action_id == hash("pause_key") then
+    if action.pressed and not debounced(self, action_id) then
+      if self.user_paused then
+        msg.post(GAME, "ui_resume", {})
+      elseif self.screen == "play" then
+        msg.post(GAME, "ui_pause", {})
+      end
+    end
+  elseif action_id == hash("submit_key") then
+    if action.pressed and not debounced(self, action_id) then
+      self.dbg = "submit:" .. self.screen
+      if self.overlay_kind == "howto" then
+        self.screen = "title"
+        clear_overlay(self)
+      elseif self.overlay_kind == "pause" then
+        msg.post(GAME, "ui_resume", {})
+      elseif self.screen == "title" then msg.post(GAME, "ui_play", {})
+      elseif self.screen == "play" then do_wait(self)
+      elseif self.screen == "win" then
+        local d = self.win_data or {}
+        if d.endless or d.has_next then msg.post(GAME, "ui_next", {})
+        else msg.post(GAME, "ui_replay", {}) end
+      elseif self.screen == "lose" then
+        local d = self.lose_data or {}
+        if d.endless and d.run_over then msg.post(GAME, "ui_endless", {})
+        else msg.post(GAME, "ui_retry", {}) end
+      end
+    end
+  elseif action_id == hash("undo_key") then
+    if action.pressed and not debounced(self, action_id) then
+      if self.screen == "play" then do_undo(self) end
+    end
+  elseif action_id == hash("rotate_key") then
+    if action.pressed and not debounced(self, action_id) then
+      if self.screen == "play" then do_wait(self) end
+    end
+  elseif action_id == hash("left_key") or action_id == hash("right_key")
+      or action_id == hash("up_key") or action_id == hash("down_key") then
+    if action.pressed and not debounced(self, action_id)
+        and self.screen == "play" and self.model then
+      local dx, dy = 0, 0
+      if action_id == hash("left_key") then dx = -1
+      elseif action_id == hash("right_key") then dx = 1
+      elseif action_id == hash("up_key") then dy = -1
+      else dy = 1 end
+      do_tap(self, self.model.x + dx, self.model.y + dy)
+    end
+  elseif action_id == hash("fast_key") then
+    if action.pressed and not debounced(self, action_id) then
+      self.dbg = "fast:unused"
+    end
+  elseif action_id == hash("reset_key") then
+    if action.pressed and not debounced(self, action_id) then
+      self.dbg = "restart:" .. self.screen
+      if self.screen == "play" or self.screen == "win"
+          or self.screen == "lose" then
+        local d = self.lose_data or {}
+        if not (self.screen == "lose" and d.endless and d.run_over) then
+          msg.post(GAME, "ui_restart", {})
+        end
+      end
+    end
+  elseif action_id == hash("auto_key") then
+    if action.pressed and not debounced(self, action_id) then
+      self.autoplay = not self.autoplay
+      if self.model then
+        self.model.bot_timer = 0
+        self.model.bot_plan = nil
+        self.model.bot_failed = false
+      end
+      self.dbg = self.autoplay and "bot:on" or "bot:off"
+      print("autoplay", self.autoplay)
+    end
+  elseif action_id == hash("hold_key") then
+    if action.pressed and not debounced(self, action_id) then
+      self.bot_hold = not self.bot_hold
+      self.dbg = "hold:" .. tostring(self.bot_hold)
+      print("bot_hold", self.bot_hold)
+    end
+  elseif action_id == hash("unlock_key") then
+    if action.pressed and not debounced(self, action_id)
+        and self.screen == "title" then
+      self.dbg = "unlock:all"
+      msg.post(GAME, "ui_unlock_all", {})
+    end
+  elseif action_id == hash("mute_key") then
+    if action.pressed and not debounced(self, action_id) then
+      self.dbg = "mute:toggle"
+      msg.post(GAME, "ui_mute", {})
+    end
+  end
+end
+
+-- ----------------------------------------------------------------- update --
+
+report_state = function(self)
+  if html5 then
+    local m = self.model
+    local res = m and m.result or nil
+    pcall(html5.run, "document.title='EMBER|screen=" .. self.screen ..
+      "|level=" .. (self.level or 0) ..
+      "|phase=" .. (m and m.phase or self.phase or "-") ..
+      "|turn=" .. (m and m.turn or 0) ..
+      "|deadline=" .. (self.def and self.def.deadline or 0) ..
+      "|x=" .. (m and m.x or 0) ..
+      "|y=" .. (m and m.y or 0) ..
+      "|fuel=" .. (m and m.fuel or 0) ..
+      "|planks=" .. (m and m.planks_left or 0) ..
+      "|resin=" .. (m and m.resin_n or 0) ..
+      "|score=" .. (res and res.score or 0) ..
+      "|stars=" .. (m and (m.stars or 0) or 0) ..
+      "|missionok=" .. (res and res.mission_ok and 1 or 0) ..
+      "|finish=" .. (res and res.finish or 0) ..
+      "|reason=" .. (res and res.reason or "-") ..
+      "|refusals=" .. (m and m.refusals or 0) ..
+      "|waits=" .. (m and m.waits or 0) ..
+      "|undos=" .. (m and m.undos or 0) ..
+      "|tide=" .. (self.def and m
+        and model.tide_at(self.def, m.turn) or 0) ..
+      "|paused=" .. (self.paused and 1 or 0) ..
+      "|muted=" .. (self.muted and 1 or 0) ..
+      "|unlocked=" .. (self.unlocked or 1) ..
+      "|endless=" .. (self.endless and 1 or 0) ..
+      "|wave=" .. (self.wave or 0) ..
+      "|fails=" .. (self.fails or 0) ..
+      "|auto=" .. (self.autoplay and 1 or 0) ..
+      "|dbg=" .. (self.dbg or "") .. "'")
+  end
+end
+
+function update(self, dt)
+  local wall = now_s()
+  local wdt = wall - (self._last_wall or wall)
+  self._last_wall = wall
+  if wdt < 0 then wdt = 0 end
+  if wdt > 2 then wdt = 2 end
+  dt = wdt
+  self.now = (self.now or 0) + dt
+  if self.now - (self._last_report or 0) >= 0.25
+      or self.dbg ~= self._last_dbg then
+    self._last_report = self.now
+    self._last_dbg = self.dbg
+    report_state(self)
+  end
+  if self.banner_active and self.banner_timer then
+    self.banner_timer = self.banner_timer - dt
+    if self.banner_timer <= 0 then
+      self.banner_active = false
+      self.banner_timer = nil
+      if self.banner_node then
+        pcall(gui.delete_node, self.banner_node)
+        self.banner_node = nil
+      end
+    end
+  end
+  if self.paused then return end
+  for i = #self.particles, 1, -1 do
+    local p = self.particles[i]
+    p.life = p.life - dt
+    if p.life <= 0 then
+      pcall(gui.delete_node, p.node)
+      table.remove(self.particles, i)
+    else
+      local pos = gui.get_position(p.node)
+      if p.confetti then
+        p.vy = p.vy - 60 * dt
+        pos.x = pos.x + p.vx * dt + math.sin(p.life * 9) * 30 * dt
+      else
+        p.vy = p.vy - 900 * dt
+        pos.x = pos.x + p.vx * dt
+      end
+      pos.y = pos.y + p.vy * dt
+      gui.set_position(p.node, pos)
+      local c = gui.get_color(p.node)
+      c.w = math.max(0, math.min(1, p.life / 0.5))
+      gui.set_color(p.node, c)
+    end
+  end
+  for i = #self.popups, 1, -1 do
+    local p = self.popups[i]
+    p.life = p.life - dt
+    if p.life <= 0 then
+      pcall(gui.delete_node, p.node)
+      table.remove(self.popups, i)
+    else
+      local pos = gui.get_position(p.node)
+      pos.y = pos.y + 42 * dt
+      gui.set_position(p.node, pos)
+      local c = gui.get_color(p.node)
+      c.w = math.max(0, p.life / 1.4)
+      gui.set_color(p.node, c)
+    end
+  end
+  if self.screen ~= "play" then return end
+  local m = self.model
+  if not m then return end
+  model.update(m, dt, self.autoplay and not self.bot_hold)
+  drain_events(self)
+  if self.play_dirty then refresh_play(self) end
+  update_hud(self)
+  if m.over and not self.end_pending then
+    end_level(self, m.won)
+  end
+  if self.end_pending and self.end_timer then
+    if now_s() >= self.end_timer then
+      local pending = self.end_pending
+      self.end_pending = nil
+      local r = m.result or {}
+      local fields = {
+        score = r.score or 0,
+        stars = m.stars or 1,
+        mission_ok = r.mission_ok or false,
+        finish = r.finish or m.turn,
+        deadline = self.def.deadline,
+        reason = r.reason or (pending == "win" and "bell" or "ember"),
+      }
+      if pending == "win" then
+        msg.post(GAME, "ui_level_won", fields)
+      else
+        msg.post(GAME, "ui_level_lost", fields)
+      end
+    end
+  end
+end
+
+-- --------------------------------------------------------------- messages --
+
+function on_message(self, message_id, message, sender)
+  if message_id == hash("show_title") then
+    self.muted = message.muted or false
+    self.endless_best = message.endless_best or 0
+    self.fails = 0
+    self.waves = 0
+    self.endless = false
+    self.wave = 0
+    show_title(self, message)
+  elseif message_id == hash("show_levels") then
+    self.muted = message.muted or false
+    show_levels(self, message)
+  elseif message_id == hash("show_play") then
+    self.muted = message.muted or false
+    self.fails = message.fails or 0
+    self.waves = message.waves or 0
+    show_play(self, message)
+  elseif message_id == hash("show_win") then
+    self.fails = message.fails or 0
+    self.waves = message.waves or 0
+    show_win(self, message)
+  elseif message_id == hash("show_lose") then
+    self.fails = message.fails or 0
+    self.waves = message.waves or 0
+    show_lose(self, message)
+  elseif message_id == hash("show_howto") then
+    show_howto(self)
+  elseif message_id == hash("show_pause") then
+    self.user_paused = true
+    self.banner_active = false
+    show_pause(self)
+  elseif message_id == hash("hide_pause") then
+    self.user_paused = false
+    self.paused = false
+    clear_overlay(self)
+  elseif message_id == hash("ad_pause") then
+    self.paused = true
+  elseif message_id == hash("ad_resume") then
+    self.paused = self.user_paused or false
+  elseif message_id == hash("set_mute") then
+    self.muted = message.muted
+    if self.mute_label then
+      pcall(gui.set_text, self.mute_label,
+        self.muted and "SOUND OFF" or "SOUND ON")
+    end
+    if self.hud_mute_label then
+      pcall(gui.set_text, self.hud_mute_label,
+        self.muted and "OFF" or "ON")
+    end
+  end
+end
+
+-- -------------------------------------------------------------------- init --
+
+function init(self)
+  msg.post(".", "acquire_input_focus")
+  math.randomseed(os.time())
+  self.nodes = {}
+  self.onodes = {}
+  self.pick = {}
+  self.dyn_nodes = {}
+  self.particles = {}
+  self.popups = {}
+  self.screen = "title"
+  self.phase = "title"
+  self.level = 0
+  self.unlocked = 1
+  self.endless = false
+  self.wave = 0
+  self.muted = false
+  self.autoplay = false
+  self.bot_hold = false
+  self.paused = false
+  self.user_paused = false
+  self.over = false
+  self.now = 0
+  self.banner_active = false
+  self.banner_timer = nil
+  self.banner_node = nil
+  self.play_dirty = false
+  self.overlay_up = false
+  self.overlay_kind = nil
+  self.fails = 0
+  self.waves = 0
+  self.dbg = ""
+end

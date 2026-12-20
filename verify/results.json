@@ -1,0 +1,339 @@
+{
+  "passed": 58,
+  "total": 58,
+  "results": [
+    {
+      "name": "page loads, title state reported",
+      "ok": true,
+      "detail": "EMBER|screen=title|level=0|phase=title|turn=0|deadline=0|x=0|y=0|fuel=0|planks=0|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=1|endless=0|wave=0|fails=0|auto=0|dbg="
+    },
+    {
+      "name": "canvas non-blank (title distinct colors)",
+      "ok": true,
+      "detail": "distinct=258"
+    },
+    {
+      "name": "level defs parsed (12 levels with bot scores and grids)",
+      "ok": true,
+      "detail": "defs=12 L1 bot=1235 grid=9x6"
+    },
+    {
+      "name": "GD SDK present (window.gdsdk object)",
+      "ok": true,
+      "detail": "{\"gdsdk\":\"object\",\"gameId\":\"PLACEHOLDER\",\"gdDefoldOnEvent\":\"function\"}"
+    },
+    {
+      "name": "GD_OPTIONS gameId is PLACEHOLDER",
+      "ok": true,
+      "detail": "gameId=PLACEHOLDER"
+    },
+    {
+      "name": "GD_DEFOLD.onEvent present",
+      "ok": true,
+      "detail": "{\"gdsdk\":\"object\",\"gameId\":\"PLACEHOLDER\",\"gdDefoldOnEvent\":\"function\"}"
+    },
+    {
+      "name": "SDK_READY in console logs",
+      "ok": true,
+      "detail": "logs=log: noMinijuegosSDK false | log: %c %c %c GameDistribution.com HTML5 SDK | Version: 1.43.63 %c %c %c background: #9854d8 background: #6c2ca7 color: #fff; background: #450f78; background: #6c2ca7 background: #9854d8 background: #ffffff | log: %c [developer-event] background: white; color:green; border-radius:3px;padding:6px;font-weight:bold {name: SDK_READY, data: Object, source: core}"
+    },
+    {
+      "name": "HOW TO opens overlay",
+      "ok": true,
+      "detail": "EMBER|screen=howto|level=0|phase=title|turn=0|deadline=0|x=0|y=0|fuel=0|planks=0|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=1|endless=0|wave=0|fails=0|auto=0|dbg=howto:open"
+    },
+    {
+      "name": "GOT IT closes howto",
+      "ok": true,
+      "detail": "EMBER|screen=title|level=0|phase=title|turn=0|deadline=0|x=0|y=0|fuel=0|planks=0|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=1|endless=0|wave=0|fails=0|auto=0|dbg=howto:close"
+    },
+    {
+      "name": "PLAY starts L1 (turn 0, start cell, fuel/deadline match generator)",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=0|deadline=14|x=0|y=1|fuel=8|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=1|endless=0|wave=0|fails=0|auto=0|dbg=howto:close"
+    },
+    {
+      "name": "tap far cell refused, no turn spent",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=0|deadline=14|x=0|y=1|fuel=8|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=1|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=1|endless=0|wave=0|fails=0|auto=0|dbg=refuse_far"
+    },
+    {
+      "name": "tap adjacent reef refused, no turn spent",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=0|deadline=14|x=0|y=1|fuel=8|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=2|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=1|endless=0|wave=0|fails=0|auto=0|dbg=refuse_reef"
+    },
+    {
+      "name": "manual step east (turn 1, ember burned)",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=1|deadline=14|x=1|y=1|fuel=7|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=2|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=1|endless=0|wave=0|fails=0|auto=0|dbg=move:1,1"
+    },
+    {
+      "name": "arrow key steps east (turn 2)",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=2|deadline=14|x=2|y=1|fuel=6|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=2|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=1|endless=0|wave=0|fails=0|auto=0|dbg=move:2,1"
+    },
+    {
+      "name": "UNDO rewinds the step",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=1|deadline=14|x=1|y=1|fuel=7|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=2|waits=0|undos=1|tide=0|paused=0|muted=0|unlocked=1|endless=0|wave=0|fails=0|auto=0|dbg=undo"
+    },
+    {
+      "name": "WAIT advances one turn",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=2|deadline=14|x=1|y=1|fuel=6|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=2|waits=1|undos=1|tide=0|paused=0|muted=0|unlocked=1|endless=0|wave=0|fails=0|auto=0|dbg=wait"
+    },
+    {
+      "name": "Z undoes the wait",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=1|deadline=14|x=1|y=1|fuel=7|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=2|waits=0|undos=2|tide=0|paused=0|muted=0|unlocked=1|endless=0|wave=0|fails=0|auto=0|dbg=undo"
+    },
+    {
+      "name": "P pauses in play",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=1|deadline=14|x=1|y=1|fuel=7|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=2|waits=0|undos=2|tide=0|paused=1|muted=0|unlocked=1|endless=0|wave=0|fails=0|auto=0|dbg=miss"
+    },
+    {
+      "name": "P resumes in play",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=1|deadline=14|x=1|y=1|fuel=7|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=2|waits=0|undos=2|tide=0|paused=0|muted=0|unlocked=1|endless=0|wave=0|fails=0|auto=0|dbg=miss"
+    },
+    {
+      "name": "HUD sound button toggles mute",
+      "ok": true,
+      "detail": "muted 0 -> 1"
+    },
+    {
+      "name": "HUD sound button toggles mute back",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=1|deadline=14|x=1|y=1|fuel=7|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=2|waits=0|undos=2|tide=0|paused=0|muted=0|unlocked=1|endless=0|wave=0|fails=0|auto=0|dbg=miss"
+    },
+    {
+      "name": "M key toggles mute",
+      "ok": true,
+      "detail": "muted 0 -> 1 dbg=mute:toggle"
+    },
+    {
+      "name": "M key toggles mute back",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=1|deadline=14|x=1|y=1|fuel=7|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=2|waits=0|undos=2|tide=0|paused=0|muted=0|unlocked=1|endless=0|wave=0|fails=0|auto=0|dbg=mute:toggle"
+    },
+    {
+      "name": "Space waits one turn",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=2|deadline=14|x=1|y=1|fuel=6|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=2|waits=1|undos=2|tide=0|paused=0|muted=0|unlocked=1|endless=0|wave=0|fails=0|auto=0|dbg=wait"
+    },
+    {
+      "name": "Z undoes the wait",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=1|deadline=14|x=1|y=1|fuel=7|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=2|waits=0|undos=3|tide=0|paused=0|muted=0|unlocked=1|endless=0|wave=0|fails=0|auto=0|dbg=undo"
+    },
+    {
+      "name": "R restarts level fresh (turn 0, ember full)",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=0|deadline=14|x=0|y=1|fuel=8|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=1|endless=0|wave=0|fails=0|auto=0|dbg=restart:play"
+    },
+    {
+      "name": "waiting past dusk loses L1 (reason dusk)",
+      "ok": true,
+      "detail": "EMBER|screen=lose|level=1|phase=lost|turn=15|deadline=14|x=0|y=1|fuel=8|planks=1|resin=0|score=0|stars=0|missionok=0|finish=15|reason=dusk|refusals=0|waits=15|undos=0|tide=1|paused=0|muted=0|unlocked=1|endless=0|wave=0|fails=0|auto=0|dbg=miss"
+    },
+    {
+      "name": "TRY AGAIN returns to fresh crossing",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=0|deadline=14|x=0|y=1|fuel=8|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=1|endless=0|wave=0|fails=0|auto=0|dbg=miss"
+    },
+    {
+      "name": "A toggles autoplay bot on",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=2|deadline=14|x=1|y=2|fuel=12|planks=1|resin=1|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=1|endless=0|wave=0|fails=0|auto=1|dbg=move:1,2"
+    },
+    {
+      "name": "autoplay wins L1 exact bot score/finish, mission, 3 stars",
+      "ok": true,
+      "detail": "EMBER|screen=win|level=1|phase=won|turn=11|deadline=14|x=8|y=1|fuel=3|planks=0|resin=1|score=1235|stars=3|missionok=1|finish=11|reason=bell|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=2|endless=0|wave=0|fails=0|auto=0|dbg=win"
+    },
+    {
+      "name": "NEXT LEVEL starts L2",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=2|phase=play|turn=0|deadline=17|x=0|y=1|fuel=9|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=2|endless=0|wave=0|fails=0|auto=0|dbg=win"
+    },
+    {
+      "name": "HUD MENU returns to title, L2 unlocked in save",
+      "ok": true,
+      "detail": "EMBER|screen=title|level=0|phase=title|turn=0|deadline=0|x=0|y=0|fuel=0|planks=0|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=2|endless=0|wave=0|fails=0|auto=0|dbg=win"
+    },
+    {
+      "name": "LEVELS opens level select",
+      "ok": true,
+      "detail": "EMBER|screen=levels|level=0|phase=levels|turn=0|deadline=0|x=0|y=0|fuel=0|planks=0|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=2|endless=0|wave=0|fails=0|auto=0|dbg=win"
+    },
+    {
+      "name": "level select picks unlocked L2",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=2|phase=play|turn=0|deadline=17|x=0|y=1|fuel=9|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=2|endless=0|wave=0|fails=0|auto=0|dbg=win"
+    },
+    {
+      "name": "MENU from L2 back to title",
+      "ok": true,
+      "detail": "EMBER|screen=title|level=0|phase=title|turn=0|deadline=0|x=0|y=0|fuel=0|planks=0|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=2|endless=0|wave=0|fails=0|auto=0|dbg=win"
+    },
+    {
+      "name": "U unlocks all 12 levels (QA aid)",
+      "ok": true,
+      "detail": "EMBER|screen=title|level=0|phase=title|turn=0|deadline=0|x=0|y=0|fuel=0|planks=0|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=12|endless=0|wave=0|fails=0|auto=0|dbg=unlock:all"
+    },
+    {
+      "name": "L12 starts (deadline/fuel match generator)",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=12|phase=play|turn=0|deadline=27|x=0|y=3|fuel=10|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=12|endless=0|wave=0|fails=0|auto=0|dbg=unlock:all"
+    },
+    {
+      "name": "autoplay wins L12 exact bot score/finish, mission, 3 stars",
+      "ok": true,
+      "detail": "EMBER|screen=win|level=12|phase=won|turn=25|deadline=27|x=10|y=3|fuel=5|planks=0|resin=2|score=1355|stars=3|missionok=1|finish=25|reason=bell|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=12|endless=0|wave=0|fails=0|auto=0|dbg=win"
+    },
+    {
+      "name": "MENU from L12 win back to title",
+      "ok": true,
+      "detail": "EMBER|screen=title|level=0|phase=title|turn=0|deadline=0|x=0|y=0|fuel=0|planks=0|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=12|endless=0|wave=0|fails=0|auto=0|dbg=win"
+    },
+    {
+      "name": "ENDLESS starts wave 1",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=0|deadline=14|x=0|y=1|fuel=8|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=12|endless=1|wave=1|fails=0|auto=0|dbg=win"
+    },
+    {
+      "name": "autoplay wins endless wave 1 (mission complete)",
+      "ok": true,
+      "detail": "EMBER|screen=win|level=1|phase=won|turn=11|deadline=14|x=8|y=1|fuel=3|planks=0|resin=1|score=1235|stars=3|missionok=1|finish=11|reason=bell|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=12|endless=1|wave=1|fails=0|auto=0|dbg=win"
+    },
+    {
+      "name": "NEXT NIGHT starts endless wave 2",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=0|deadline=17|x=0|y=1|fuel=9|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=12|endless=1|wave=2|fails=0|auto=0|dbg=win"
+    },
+    {
+      "name": "P pauses in endless",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=0|deadline=17|x=0|y=1|fuel=9|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=1|muted=0|unlocked=12|endless=1|wave=2|fails=0|auto=0|dbg=miss"
+    },
+    {
+      "name": "P resumes in endless",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=0|deadline=17|x=0|y=1|fuel=9|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=12|endless=1|wave=2|fails=0|auto=0|dbg=miss"
+    },
+    {
+      "name": "M toggles mute in endless",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=0|deadline=17|x=0|y=1|fuel=9|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=1|unlocked=12|endless=1|wave=2|fails=0|auto=0|dbg=mute:toggle"
+    },
+    {
+      "name": "M toggles mute back in endless",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=0|deadline=17|x=0|y=1|fuel=9|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=12|endless=1|wave=2|fails=0|auto=0|dbg=mute:toggle"
+    },
+    {
+      "name": "MENU from endless back to title",
+      "ok": true,
+      "detail": "EMBER|screen=title|level=0|phase=title|turn=0|deadline=0|x=0|y=0|fuel=0|planks=0|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=12|endless=0|wave=0|fails=0|auto=0|dbg=mute:toggle"
+    },
+    {
+      "name": "ENDLESS new run wave 1, fails reset",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=0|deadline=14|x=0|y=1|fuel=8|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=12|endless=1|wave=1|fails=0|auto=0|dbg=mute:toggle"
+    },
+    {
+      "name": "endless dusk-missed night loses 1 (fails=1)",
+      "ok": true,
+      "detail": "EMBER|screen=lose|level=1|phase=lost|turn=15|deadline=14|x=0|y=1|fuel=8|planks=1|resin=0|score=0|stars=0|missionok=0|finish=15|reason=dusk|refusals=0|waits=15|undos=0|tide=1|paused=0|muted=0|unlocked=12|endless=1|wave=1|fails=1|auto=0|dbg=miss"
+    },
+    {
+      "name": "NEXT NIGHT after fail 1 starts wave 2",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=0|deadline=17|x=0|y=1|fuel=9|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=12|endless=1|wave=2|fails=1|auto=0|dbg=miss"
+    },
+    {
+      "name": "endless dusk-missed night loses 2 (fails=2)",
+      "ok": true,
+      "detail": "EMBER|screen=lose|level=1|phase=lost|turn=18|deadline=17|x=0|y=1|fuel=9|planks=1|resin=0|score=0|stars=0|missionok=0|finish=18|reason=dusk|refusals=0|waits=18|undos=0|tide=0|paused=0|muted=0|unlocked=12|endless=1|wave=2|fails=2|auto=0|dbg=miss"
+    },
+    {
+      "name": "NEXT NIGHT after fail 2 starts wave 3",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=0|deadline=13|x=0|y=2|fuel=12|planks=0|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=12|endless=1|wave=3|fails=2|auto=0|dbg=miss"
+    },
+    {
+      "name": "endless dusk-missed night loses 3 (fails=3)",
+      "ok": true,
+      "detail": "EMBER|screen=lose|level=1|phase=lost|turn=14|deadline=13|x=0|y=2|fuel=12|planks=0|resin=0|score=0|stars=0|missionok=0|finish=14|reason=dusk|refusals=0|waits=14|undos=0|tide=0|paused=0|muted=0|unlocked=12|endless=1|wave=3|fails=3|auto=0|dbg=miss"
+    },
+    {
+      "name": "NEW RUN restarts endless at wave 1, fails reset",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=1|phase=play|turn=0|deadline=14|x=0|y=1|fuel=8|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=12|endless=1|wave=1|fails=0|auto=0|dbg=miss"
+    },
+    {
+      "name": "MENU from new run back to title",
+      "ok": true,
+      "detail": "EMBER|screen=title|level=0|phase=title|turn=0|deadline=0|x=0|y=0|fuel=0|planks=0|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=12|endless=0|wave=0|fails=0|auto=0|dbg=miss"
+    },
+    {
+      "name": "Enter on title starts play",
+      "ok": true,
+      "detail": "EMBER|screen=play|level=12|phase=play|turn=0|deadline=27|x=0|y=3|fuel=10|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=12|endless=0|wave=0|fails=0|auto=0|dbg=submit:title"
+    },
+    {
+      "name": "final MENU back to title",
+      "ok": true,
+      "detail": "EMBER|screen=title|level=0|phase=title|turn=0|deadline=0|x=0|y=0|fuel=0|planks=0|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|unlocked=12|endless=0|wave=0|fails=0|auto=0|dbg=submit:title"
+    },
+    {
+      "name": "no page/console errors beyond favicon + GD ad noise",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "errors": [],
+  "logs": [
+    "log: opphb load success Response",
+    "log: %cPrebid display: inline-block; color: #fff; background: #3b88c3; padding: 1px 4px; border-radius: 3px; MESSAGE: DEBUG: Debug overrides enabled",
+    "warning: Handler scope is deprecated. Use arrow function or bind.",
+    "warning: Handler scope is deprecated. Use arrow function or bind.",
+    "error: The Cross-Origin-Opener-Policy header has been ignored, because the URL's origin was untrustworthy. It was defined either in the final response or a redirect. Please deliver the response using the HTTPS protocol. You can also use the 'localhost' origin instead. See https://www.w3.org/TR/powerful-fea",
+    "error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "log: gd-adflow, before adInvoke 0 ima false",
+    "log: gd-adflow, before idhb preroll video1",
+    "info: %cPrebid display: inline-block; color: #fff; background: #3b88c3; padding: 1px 4px; border-radius: 3px; INFO: Invoking pbjsidhb.addAdUnits [Array(4)]",
+    "info: %cPrebid display: inline-block; color: #fff; background: #3b88c3; padding: 1px 4px; border-radius: 3px; INFO: Invoking pbjsidhb.setConfig [Object]",
+    "log: %cPrebid display: inline-block; color: #fff; background: #3b88c3; padding: 1px 4px; border-radius: 3px; MESSAGE: Using custom price granularity",
+    "warning: [GPT] PubAdsService.disableInitialLoad is deprecated, use googletag.setConfig({disableInitialLoad: ...}) instead.\nhttps://goo.gle/gpt-message#170",
+    "IGNORED-REQFAIL(ad): https://mug.criteo.com/sid?cpp=mchfMHxZYlcrOGZpd3UvQWpqY2RLTER3Nmw0eUtPa1U2dHpybklKVEZlT0lZZkRwVTBrSHExQmJTM0xtU0lOYzVmb0JackRrTDJ0SVh3aUdnakhtSDBzcWpEdFB3RjBme",
+    "log: gd-adflow, adapter-result-failure 0 ima 303",
+    "log: gd-adflow, before adInvoke 1 adsense false",
+    "log: gd-adflow, adapter-result-failure 1 adsense frequencyCapped",
+    "log: %c [developer-event] background: white; color:green; border-radius:3px;padding:6px;font-weight:bold {name: AD_ERROR, data: Object, source: core}",
+    "log: %c [developer-event] background: white; color:green; border-radius:3px;padding:6px;font-weight:bold {name: SDK_GAME_START, data: Object, source: core}",
+    "log: %c [developer-event] background: white; color:green; border-radius:3px;padding:6px;font-weight:bold after showAd {adType: preroll, args: Object}",
+    "info: showAd(AdType.Interstitial) resolved.",
+    "IGNORED-REQFAIL(ad): https://visitor.omnitagjs.com/visitor/bsync?uid=627080440e659fbe0f85333c665ae1de&name=SMARTADSERVER&url=https%3A%2F%2Frtb-csync.smartadserver.com%2Fredir%2F%3Fi",
+    "error: Failed to load resource: net::ERR_EMPTY_RESPONSE",
+    "log: gd-adflow, before adInvoke 0 ima false",
+    "log: gd-adflow, before idhb preroll video1",
+    "log: gd-adflow, adapter-result-failure 0 ima 303",
+    "log: gd-adflow, before adInvoke 1 adsense false",
+    "log: gd-adflow, adapter-result-failure 1 adsense timeout",
+    "log: %c [developer-event] background: white; color:green; border-radius:3px;padding:6px;font-weight:bold {name: AD_ERROR, data: Object, source: core}",
+    "log: %c [developer-event] background: white; color:green; border-radius:3px;padding:6px;font-weight:bold {name: SDK_GAME_START, data: Object, source: core}",
+    "log: %c [developer-event] background: white; color:green; border-radius:3px;padding:6px;font-weight:bold after showAd {adType: preroll, args: Object}",
+    "info: showAd(AdType.Interstitial) resolved.",
+    "log: gd-adflow, before adInvoke 0 ima false",
+    "log: gd-adflow, before idhb preroll video1",
+    "log: gd-adflow, adapter-result-failure 0 ima 303",
+    "log: gd-adflow, before adInvoke 1 adsense false",
+    "log: gd-adflow, adapter-result-failure 1 adsense frequencyCapped",
+    "log: %c [developer-event] background: white; color:green; border-radius:3px;padding:6px;font-weight:bold {name: AD_ERROR, data: Object, source: core}",
+    "log: %c [developer-event] background: white; color:green; border-radius:3px;padding:6px;font-weight:bold {name: SDK_GAME_START, data: Object, source: core}",
+    "log: %c [developer-event] background: white; color:green; border-radius:3px;padding:6px;font-weight:bold after showAd {adType: preroll, args: Object}",
+    "info: showAd(AdType.Interstitial) resolved."
+  ]
+}
