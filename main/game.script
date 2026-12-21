@@ -1,11 +1,11 @@
--- Ember Bell: controller. Owns save data, level flow, GD SDK,
+-- Ember Bell: controller. Owns save data, level flow, GamePix SDK,
 -- music. The view (gui#gui) owns the lagoon board, input and
 -- animations. The game model lives in main/model.lua (pure logic).
--- All GameDistribution calls go through main/gd_ads.lua
--- (pcall-guarded) so the game runs fine with no SDK / no network.
+-- All GamePix calls go through main/gpx.lua (guarded) so the game
+-- runs fine with no SDK / no network.
 local sfx = require("main.sfx")
 local levels = require("main.levels")
-local gd = require("main.gd_ads")
+local gpx = require("main.gpx")
 
 local GUI = "gui#gui"
 -- sys.get_save_file puts the save inside the persistent data root
@@ -35,10 +35,11 @@ local function persist(self)
   pcall(sys.save, SAVE_FILE, self.save)
 end
 
--- Effective audio mute: the game's own mute, an ad pause, or the
--- user pause. SDK_GAME_PAUSE sets ad_paused, so ads mute audio.
+-- Effective audio mute: the game's own mute, an ad pause, the user
+-- pause, or the GamePix Player sound toggle (soundOff handler).
 local function apply_mute(self)
-  sfx.set_muted(self.muted or self.ad_paused or self.user_paused)
+  sfx.set_muted(self.muted or self.ad_paused or self.user_paused
+    or self.player_muted)
 end
 
 local function show_title(self)
@@ -51,6 +52,9 @@ local function show_title(self)
     endless_best = self.save.endless_best,
     muted = self.save.muted,
   })
+  -- The title screen is up: the game can be shown (GamePix manual
+  -- lifecycle). gpx.loaded() is once-only, so re-showing is safe.
+  gpx.loaded()
 end
 
 local function show_levels(self)
@@ -72,6 +76,8 @@ local function start_level(self, n, endless, wave)
   -- rebuilds the same deterministic def from main/levels.lua using
   -- only the scalars below.
   sfx.music("bgm_game")
+  -- First level start is real gameplay start (GamePix manual lifecycle).
+  gpx.game_start()
   msg.post(GUI, "show_play", {
     level = n,
     endless = endless or false,
@@ -93,25 +99,37 @@ function init(self)
   self.endless_fails = 0
   self.endless_score = 0
   self.endless_waves = 0
+  self.player_muted = false
   sfx.init(self.muted)
-  -- SDK_GAME_PAUSE: pause + mute. SDK_GAME_START,
-  -- CONTENT_RESUME_REQUESTED, SDK_ERROR, AD_ERROR and
-  -- AD_SDK_CANCELED resume if ad-paused (gd_ads routes them).
-  gd.init(function()
-    self.ad_paused = true
-    apply_mute(self)
-    msg.post(GUI, "ad_pause", {})
-  end, function()
-    self.ad_paused = false
-    apply_mute(self)
-    msg.post(GUI, "ad_resume", {})
-  end)
   show_title(self)
 end
 
 function update(self, dt)
-  -- GD ad pause/resume arrive as SDK listener callbacks (gd_ads),
-  -- wired in init(); nothing to poll per frame.
+  -- GamePix ad pause: the Player fires the SDK pause handler before
+  -- an ad and the resume handler after it (or immediately if no ad
+  -- could be shown / the ad errored). The injected glue sets
+  -- window.__gpx_paused and window.__gpx_hidden; poll once per frame
+  -- and apply transitions. The flags are the source of truth, so a
+  -- missed event can never leave the game stuck paused or muted.
+  local want = gpx.poll_paused()
+  if want and not self.ad_paused then
+    self.ad_paused = true
+    apply_mute(self)
+    msg.post(GUI, "ad_pause", {})
+  elseif not want and self.ad_paused then
+    self.ad_paused = false
+    apply_mute(self)
+    msg.post(GUI, "ad_resume", {})
+  end
+  -- GamePix Player sound toggle: soundOff/soundOn handlers set
+  -- window.__gpx_sound_off in the glue; apply as a player mute on
+  -- top of the game's own mute (not persisted, label unchanged).
+  local sound_off = gpx.poll_sound_off()
+  if sound_off ~= self.player_muted then
+    self.player_muted = sound_off
+    apply_mute(self)
+    msg.post(GUI, "set_player_mute", { muted = sound_off })
+  end
 end
 
 function on_message(self, message_id, message, sender)
@@ -121,7 +139,7 @@ function on_message(self, message_id, message, sender)
     if not self.save.played_once then
       self.save.played_once = true
       persist(self)
-      gd.show_preroll()
+      gpx.show_interstitial()
     end
     start_level(self, math.min(self.save.unlocked, #levels.LEVELS), false)
   elseif message_id == hash("ui_levels") then
@@ -146,6 +164,7 @@ function on_message(self, message_id, message, sender)
     persist(self)
     show_title(self)
   elseif message_id == hash("ui_level_won") then
+    gpx.happy_moment("level_complete")
     local n = self.level
     local stars = math.max(1, math.min(3, message.stars or 1))
     if self.endless then
@@ -184,6 +203,7 @@ function on_message(self, message_id, message, sender)
       unlocked = self.save.unlocked,
     })
   elseif message_id == hash("ui_level_lost") then
+    gpx.sad_moment(self.endless and "game_over" or "level_failed")
     local run_over = false
     if self.endless then
       self.endless_fails = self.endless_fails + 1
@@ -220,7 +240,7 @@ function on_message(self, message_id, message, sender)
   elseif message_id == hash("ui_next") then
     -- Interstitial on level complete: shown when the player taps
     -- Next (immediate user-input reaction).
-    gd.show_interstitial()
+    gpx.show_interstitial()
     if self.endless then
       self.endless_wave = (self.endless_wave or 1) + 1
       start_level(self, 1, true, self.endless_wave)

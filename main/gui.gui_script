@@ -996,6 +996,7 @@ report_state = function(self)
         and model.tide_at(self.def, m.turn) or 0) ..
       "|paused=" .. (self.paused and 1 or 0) ..
       "|muted=" .. (self.muted and 1 or 0) ..
+      "|pmuted=" .. (self.player_muted and 1 or 0) ..
       "|unlocked=" .. (self.unlocked or 1) ..
       "|endless=" .. (self.endless and 1 or 0) ..
       "|wave=" .. (self.wave or 0) ..
@@ -1141,6 +1142,10 @@ function on_message(self, message_id, message, sender)
     self.paused = true
   elseif message_id == hash("ad_resume") then
     self.paused = self.user_paused or false
+  elseif message_id == hash("set_player_mute") then
+    -- GamePix Player sound toggle state, reported as pmuted= in
+    -- the verify title string; the SOUND label is unchanged.
+    self.player_muted = message.muted or false
   elseif message_id == hash("set_mute") then
     self.muted = message.muted
     if self.mute_label then
@@ -1172,6 +1177,7 @@ function init(self)
   self.endless = false
   self.wave = 0
   self.muted = false
+  self.player_muted = false
   self.autoplay = false
   self.bot_hold = false
   self.paused = false

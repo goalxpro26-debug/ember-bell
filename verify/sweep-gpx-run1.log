@@ -1,0 +1,29 @@
+serving /home/hatch/workspace/defold/projects/ember-bell/dist/html5/Ember Bell on http://localhost:8937
+title: EMBER|screen=title|level=0|phase=title|turn=0|deadline=0|x=0|y=0|fuel=0|planks=0|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|pmuted=0|unlocked=1|endless=0|wave=0|fails=0|auto=0|dbg=
+unlocked: 12
+  bot on L1: EMBER|screen=play|level=1|phase=play|turn=2|deadline=14|x=1|y=2|fuel=12|planks=1|resin=1|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|pmuted=0|unlocked=12|endless=0|wave=0|fails=0|auto=1|dbg=move:1,2
+PASS L1 First Ember score=1235/1235 finish=11/11 stars=3 mission=1
+  bot on L2: EMBER|screen=play|level=2|phase=play|turn=2|deadline=17|x=2|y=1|fuel=7|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|pmuted=0|unlocked=12|endless=0|wave=0|fails=0|auto=1|dbg=move:2,1
+PASS L2 Brazier Bay score=1115/1115 finish=14/14 stars=3 mission=1
+  bot on L3: EMBER|screen=play|level=3|phase=play|turn=2|deadline=13|x=1|y=2|fuel=11|planks=0|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=1|undos=0|tide=0|paused=0|muted=0|pmuted=0|unlocked=12|endless=0|wave=0|fails=0|auto=1|dbg=move:1,2
+PASS L3 Bell Tide score=1130/1130 finish=10/10 stars=3 mission=1
+  bot on L4: EMBER|screen=play|level=4|phase=play|turn=6|deadline=24|x=1|y=3|fuel=17|planks=0|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=1|paused=0|muted=0|pmuted=0|unlocked=12|endless=0|wave=0|fails=0|auto=1|dbg=move:1,3
+PASS L4 Two Gaps score=1100/1100 finish=21/21 stars=3 mission=1
+  bot on L5: EMBER|screen=play|level=5|phase=play|turn=2|deadline=32|x=2|y=3|fuel=8|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|pmuted=0|unlocked=12|endless=0|wave=0|fails=0|auto=1|dbg=move:2,3
+PASS L5 Resin Run score=1340/1340 finish=29/29 stars=3 mission=1
+  bot on L6: EMBER|screen=play|level=6|phase=play|turn=2|deadline=17|x=2|y=3|fuel=14|planks=0|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|pmuted=0|unlocked=12|endless=0|wave=0|fails=0|auto=1|dbg=move:2,3
+PASS L6 Turning Tide score=1120/1120 finish=14/14 stars=3 mission=1
+  bot on L7: EMBER|screen=play|level=7|phase=play|turn=2|deadline=19|x=2|y=3|fuel=7|planks=2|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|pmuted=0|unlocked=12|endless=0|wave=0|fails=0|auto=1|dbg=move:2,3
+PASS L7 Warm Hands score=1260/1260 finish=16/16 stars=3 mission=1
+  bot on L8: EMBER|screen=play|level=8|phase=play|turn=3|deadline=19|x=3|y=3|fuel=9|planks=1|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|pmuted=0|unlocked=12|endless=0|wave=0|fails=0|auto=1|dbg=move:3,3
+PASS L8 Reef Maze score=1175/1175 finish=17/17 stars=3 mission=1
+  bot on L9: EMBER|screen=play|level=9|phase=play|turn=6|deadline=18|x=5|y=3|fuel=9|planks=0|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|pmuted=0|unlocked=12|endless=0|wave=0|fails=0|auto=1|dbg=move:5,3
+PASS L9 South Water score=1070/1070 finish=15/15 stars=3 mission=1
+  bot on L10: EMBER|screen=play|level=10|phase=play|turn=2|deadline=25|x=2|y=3|fuel=5|planks=2|resin=0|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|pmuted=0|unlocked=12|endless=0|wave=0|fails=0|auto=1|dbg=move:2,3
+PASS L10 Twin Braziers score=1110/1110 finish=22/22 stars=3 mission=1
+  bot on L11: EMBER|screen=play|level=11|phase=play|turn=6|deadline=24|x=2|y=1|fuel=13|planks=1|resin=1|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=0|paused=0|muted=0|pmuted=0|unlocked=12|endless=0|wave=0|fails=0|auto=1|dbg=move:2,1
+PASS L11 Resin Tide score=1370/1370 finish=21/21 stars=3 mission=1
+  bot on L12: EMBER|screen=play|level=12|phase=play|turn=6|deadline=27|x=2|y=1|fuel=10|planks=1|resin=1|score=0|stars=0|missionok=0|finish=0|reason=-|refusals=0|waits=0|undos=0|tide=1|paused=0|muted=0|pmuted=0|unlocked=12|endless=0|wave=0|fails=0|auto=1|dbg=move:2,1
+PASS L12 Whole Town score=1355/1355 finish=25/25 stars=3 mission=1
+
+SWEEP 12/12 PASS, errors=0
